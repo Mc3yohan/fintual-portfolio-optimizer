@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Optimizer API — Markowitz + Ledoit-Wolf</title>
+  <style>
+    :root {
+      --bg: #F8F7F4;
+      --surface: #FFFFFF;
+      --surface-2: #F1EFEA;
+      --ink: #111317;
+      --muted: #555B66;
+      --border: #E2DFD7;
+      --accent: #1D4ED8;
+      --accent-soft: #E8EFFD;
+      --ok: #166534;
+      --err: #B91C1C;
+      --err-bg: #FEF2F2;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    [data-theme="dark"] {
+      --bg: #0F1115;
+      --surface: #161A21;
+      --surface-2: #1E242E;
+      --ink: #F3F4F6;
+      --muted: #9CA3AF;
+      --border: #2A313E;
+      --accent: #60A5FA;
+      --accent-soft: #1E2B42;
+      --ok: #4ADE80;
+      --err: #FCA5A5;
+      --err-bg: #35191C;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+    header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .brand h1 { font-size: 1.35rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+    .brand p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .hdr-actions { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 8px; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+      color: var(--ink); text-decoration: none; transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn-primary { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+    [data-theme="dark"] .btn-primary { color: #0B1220; }
+    .btn-primary:hover { opacity: 0.92; background: var(--accent); }
+    .grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+    @media (max-width: 840px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; min-width: 0;
+    }
+    .card h2 { font-size: 1rem; margin: 0 0 12px; letter-spacing: -0.01em; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;
+    }
+    .field label span.val { font-family: var(--mono); color: var(--accent); }
+    input[type="number"], select, input[type="file"] {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--ink);
+      font-family: var(--sans); font-size: 0.9rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .metrics {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px; margin-bottom: 18px;
+    }
+    @media (max-width: 600px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .metric {
+      background: var(--surface-2); border-radius: 10px; padding: 10px 12px;
+      border: 1px solid var(--border); min-width: 0;
+    }
+    .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .metric .v { font-size: 1.15rem; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+    .bars { display: flex; flex-direction: column; gap: 9px; margin-bottom: 18px; }
+    .bar-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 0.84rem; }
+    @media (max-width: 480px) { .bar-row { grid-template-columns: 112px minmax(0, 1fr) 56px; font-size: 0.78rem; } }
+    .bar-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.25s ease; }
+    .ticker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .pct { text-align: right; font-family: var(--mono); color: var(--muted); }
+    .chart-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; margin-bottom: 16px;
+    }
+    .chart-box svg { width: 100%; height: auto; display: block; }
+    pre {
+      margin: 0; padding: 12px; border-radius: 8px; background: var(--surface-2);
+      border: 1px solid var(--border); overflow-x: auto; font-family: var(--mono);
+      font-size: 0.78rem; line-height: 1.45; max-width: 100%;
+    }
+    .error-box {
+      padding: 12px; border-radius: 8px; background: var(--err-bg);
+      color: var(--err); border: 1px solid var(--err); font-size: 0.86rem;
+      margin-bottom: 14px; display: none;
+    }
+    details { margin-top: 14px; }
+    summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; color: var(--muted); }
+    .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>Portfolio Optimization API</h1>
+        <p>Markowitz Mean-Variance + Ledoit-Wolf shrinkage &middot; <code>POST /optimize-portfolio</code></p>
+      </div>
+      <div class="hdr-actions">
+        <a class="btn" href="/docs">OpenAPI / Swagger</a>
+        <button class="btn" id="themeBtn" type="button" aria-label="Toggle color theme">Dark</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Parameters</h2>
+        <div class="field">
+          <label for="csvFile">Daily Returns CSV</label>
+          <input id="csvFile" type="file" accept=".csv,text/csv" />
+          <div class="hint" id="fileHint">Using bundled 12-ETF sample (<code>sample_returns.csv</code>).</div>
+        </div>
+
+        <div class="field">
+          <label for="riskSlider">Max Risk Level (Ann. Vol) <span class="val" id="riskVal">0.15</span></label>
+          <input id="riskSlider" type="range" min="0.02" max="1.00" step="0.01" value="0.15" />
+          <input id="riskNum" type="number" min="0.001" max="5" step="0.01" value="0.15" aria-label="Risk level numeric input" style="margin-top:6px;" />
+        </div>
+
+        <div class="field">
+          <label for="weightSlider">Max Weight per Asset <span class="val" id="weightVal">0.15</span></label>
+          <input id="weightSlider" type="range" min="0.09" max="1.00" step="0.01" value="0.15" />
+          <input id="weightNum" type="number" min="0.01" max="1.0" step="0.01" value="0.15" aria-label="Max weight numeric input" style="margin-top:6px;" />
+        </div>
+
+        <div class="field">
+          <label for="objectiveSel">Objective</label>
+          <select id="objectiveSel">
+            <option value="max_return" selected>Max Expected Return (subject to risk cap)</option>
+            <option value="max_sharpe">Max Sharpe Ratio (subject to risk cap)</option>
+            <option value="min_variance">Minimum Variance</option>
+          </select>
+        </div>
+
+        <div class="row-btns">
+          <button class="btn btn-primary" id="runBtn" type="button" style="flex:1;">Optimize Portfolio</button>
+          <button class="btn" id="presetLoose" type="button" title="Test risk_level=1.0, max_weight=0.15">Preset 1.0 / 0.15</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Optimal Allocation</h2>
+        <div class="error-box" id="errorBox" role="alert"></div>
+
+        <div class="metrics">
+          <div class="metric"><div class="k">Exp. Ann. Return</div><div class="v" id="mRet">--</div></div>
+          <div class="metric"><div class="k">Ann. Volatility</div><div class="v" id="mVol">--</div></div>
+          <div class="metric"><div class="k">Sharpe Ratio</div><div class="v" id="mSharpe">--</div></div>
+          <div class="metric"><div class="k">LW Shrinkage &delta;</div><div class="v" id="mDelta">--</div></div>
+        </div>
+
+        <div class="bars" id="bars"></div>
+
+        <div class="chart-box">
+          <div style="font-size:0.8rem;font-weight:600;color:var(--muted);margin-bottom:6px;">Constrained Efficient Frontier (Ann. Vol vs Expected Return)</div>
+          <svg id="frontierSvg" viewBox="0 0 540 190" role="img" aria-label="Efficient frontier chart"></svg>
+        </div>
+
+        <details open>
+          <summary>REST Contract &amp; cURL Request</summary>
+          <pre id="curlBox" style="margin-top:8px;"></pre>
+          <pre id="jsonBox" style="margin-top:8px;"></pre>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let sampleBlob = null;
+    let frontierCacheKey = "";
+    let frontierData = [];
+
+    const savedTheme = localStorage.getItem("po_theme") || "light";
+    if (savedTheme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    $("themeBtn").textContent = savedTheme === "dark" ? "Light" : "Dark";
+    $("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("po_theme", next);
+      $("themeBtn").textContent = next === "dark" ? "Light" : "Dark";
+    });
+
+    function syncPair(slider, num, label) {
+      slider.addEventListener("input", () => {
+        num.value = slider.value;
+        label.textContent = Number(slider.value).toFixed(2);
+      });
+      num.addEventListener("input", () => {
+        const v = Number(num.value);
+        if (Number.isFinite(v)) {
+          slider.value = Math.min(Math.max(v, Number(slider.min)), Number(slider.max));
+          label.textContent = v.toFixed(2);
+        }
+      });
+    }
+    syncPair($("riskSlider"), $("riskNum"), $("riskVal"));
+    syncPair($("weightSlider"), $("weightNum"), $("weightVal"));
+
+    $("presetLoose").addEventListener("click", () => {
+      $("riskSlider").value = "1.00"; $("riskNum").value = "1.0"; $("riskVal").textContent = "1.00";
+      $("weightSlider").value = "0.15"; $("weightNum").value = "0.15"; $("weightVal").textContent = "0.15";
+      $("objectiveSel").value = "max_return";
+      runOptimize();
+    });
+
+    $("csvFile").addEventListener("change", () => {
+      const f = $("csvFile").files[0];
+      $("fileHint").textContent = f ? `Loaded custom file: ${f.name}` : "Using bundled 12-ETF sample (sample_returns.csv).";
+      frontierCacheKey = "";
+    });
+
+    function formatErrorDetail(detail) {
+      if (!detail) return "Optimization failed.";
+      if (typeof detail === "string") return detail;
+      if (typeof detail.message === "string") return detail.message;
+      if (Array.isArray(detail)) {
+        return detail.map(d => d.msg || JSON.stringify(d)).join("; ");
+      }
+      return JSON.stringify(detail);
+    }
+
+    async function getActiveFile() {
+      const uploaded = $("csvFile").files[0];
+      if (uploaded) return uploaded;
+      if (!sampleBlob) {
+        const res = await fetch("/api/sample-csv");
+        if (!res.ok) throw new Error("Failed to load bundled sample_returns.csv.");
+        const text = await res.text();
+        sampleBlob = new File([text], "returns.csv", { type: "text/csv" });
+      }
+      return sampleBlob;
+    }
+
+    function renderBars(entries) {
+      const container = $("bars");
+      container.replaceChildren();
+      const maxVal = Math.max(...entries.map(e => e[1]), 0.01);
+      for (const [ticker, w] of entries) {
+        const row = document.createElement("div");
+        row.className = "bar-row";
+
+        const label = document.createElement("div");
+        label.className = "ticker";
+        label.title = ticker;
+        label.textContent = ticker;
+
+        const track = document.createElement("div");
+        track.className = "bar-track";
+        const fill = document.createElement("div");
+        fill.className = "bar-fill";
+        fill.style.width = `${(w / maxVal * 100).toFixed(1)}%`;
+        track.appendChild(fill);
+
+        const pct = document.createElement("div");
+        pct.className = "pct";
+        pct.textContent = `${(w * 100).toFixed(2)}%`;
+
+        row.append(label, track, pct);
+        container.appendChild(row);
+      }
+    }
+
+    function drawFrontier(points, current) {
+      const svg = $("frontierSvg");
+      if (!points || points.length === 0) { svg.replaceChildren(); return; }
+      const padL = 50, padR = 16, padT = 16, padB = 28, W = 540, H = 190;
+      const xs = points.map(p => p.risk).concat(current ? [current.annualized_volatility] : []);
+      const ys = points.map(p => p.expected_return).concat(current ? [current.expected_annual_return] : []);
+      const rawMinX = Math.min(...xs), rawMaxX = Math.max(...xs);
+      const rawMinY = Math.min(...ys), rawMaxY = Math.max(...ys);
+      const padX = Math.max((rawMaxX - rawMinX) * 0.08, 0.004);
+      const padY = Math.max((rawMaxY - rawMinY) * 0.14, 0.01);
+      const minX = Math.max(0, rawMinX - padX), maxX = rawMaxX + padX;
+      const minY = rawMinY - padY, maxY = rawMaxY + padY;
+
+      const sx = x => padL + ((x - minX) / Math.max(maxX - minX, 1e-6)) * (W - padL - padR);
+      const sy = y => H - padB - ((y - minY) / Math.max(maxY - minY, 1e-6)) * (H - padT - padB);
+
+      const d = points.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.risk).toFixed(1)},${sy(p.expected_return).toFixed(1)}`).join(" ");
+      let html = `
+        <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="var(--border)" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="var(--border)" />
+        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.4" />
+        <text x="${padL}" y="${H-8}" fill="var(--muted)" font-size="10">${(minX*100).toFixed(1)}% vol</text>
+        <text x="${W-padR}" y="${H-8}" text-anchor="end" fill="var(--muted)" font-size="10">${(maxX*100).toFixed(1)}% vol</text>
+        <text x="${padL-6}" y="${padT+8}" text-anchor="end" fill="var(--muted)" font-size="10">${(maxY*100).toFixed(0)}%</text>
+        <text x="${padL-6}" y="${H-padB}" text-anchor="end" fill="var(--muted)" font-size="10">${(minY*100).toFixed(0)}%</text>
+      `;
+      if (current) {
+        const cx = sx(current.annualized_volatility).toFixed(1);
+        const cy = sy(current.expected_annual_return).toFixed(1);
+        html += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="var(--ok)" stroke="var(--surface)" stroke-width="2" />`;
+      }
+      svg.innerHTML = html;
+    }
+
+    async function runOptimize() {
+      const errBox = $("errorBox");
+      errBox.style.display = "none";
+      const risk = $("riskNum").value;
+      const mw = $("weightNum").value;
+      const obj = $("objectiveSel").value;
+
+      $("runBtn").disabled = true;
+      $("runBtn").textContent = "Optimizing...";
+      try {
+        const file = await getActiveFile();
+        const base = window.location.origin;
+        const objLine = obj !== "max_return" ? ` \\\n  -F "objective=${obj}"` : "";
+        $("curlBox").textContent =
+          `curl -X POST ${base}/optimize-portfolio \\\n` +
+          `  -H "Content-Type: multipart/form-data" \\\n` +
+          `  -F "file=@${file.name}" \\\n` +
+          `  -F "risk_level=${risk}" \\\n` +
+          `  -F "max_weight=${mw}"${objLine}`;
+
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("risk_level", risk);
+        fd.append("max_weight", mw);
+        fd.append("objective", obj);
+
+        const res = await fetch("/optimize-portfolio?include_metrics=true", { method: "POST", body: fd });
+        let data = {};
+        try { data = await res.json(); } catch (_) { data = { detail: `HTTP ${res.status}` }; }
+
+        if (!res.ok) {
+          errBox.textContent = formatErrorDetail(data.detail);
+          errBox.style.display = "block";
+          return;
+        }
+        const m = data.metrics;
+        $("mRet").textContent = `${(m.expected_annual_return * 100).toFixed(2)}%`;
+        $("mVol").textContent = `${(m.annualized_volatility * 100).toFixed(2)}%`;
+        $("mSharpe").textContent = m.sharpe_ratio.toFixed(2);
+        $("mDelta").textContent = m.shrinkage_intensity.toFixed(3);
+
+        const entries = Object.entries(data.optimal_portfolio).sort((a, b) => b[1] - a[1]);
+        renderBars(entries);
+        $("jsonBox").textContent = JSON.stringify({ optimal_portfolio: data.optimal_portfolio }, null, 2);
+
+        const fKey = `${file.name}:${file.size}:${mw}`;
+        if (fKey !== frontierCacheKey) {
+          const ffd = new FormData();
+          ffd.append("file", file);
+          ffd.append("max_weight", mw);
+          const fres = await fetch("/api/frontier", { method: "POST", body: ffd });
+          if (fres.ok) {
+            const fjson = await fres.json();
+            frontierData = fjson.frontier || [];
+            frontierCacheKey = fKey;
+          }
+        }
+        drawFrontier(frontierData, m);
+      } catch (err) {
+        errBox.textContent = err instanceof Error ? err.message : "Unexpected network error.";
+        errBox.style.display = "block";
+      } finally {
+        $("runBtn").disabled = false;
+        $("runBtn").textContent = "Optimize Portfolio";
+      }
+    }
+
+    $("runBtn").addEventListener("click", runOptimize);
+    runOptimize();
+  </script>
+</body>
+</html>
