@@ -7,6 +7,7 @@
 
 Servicio REST desarrollado en **Python (FastAPI, NumPy, SciPy)** para estimar portafolios óptimos con restricciones de riesgo y concentración a partir de retornos diarios históricos.
 
+- **Despliegue público en vivo:** `https://fintual-portfolio-optimizer-hp48.onrender.com` (Render plan gratuito — puede tardar ~15s en despertar tras inactividad)
 - **Endpoint principal:** `POST /optimize-portfolio` (`multipart/form-data`)
 - **Interfaz interactiva:** `GET /` (permite subir cualquier CSV o usar el universo de 12 ETFs incluido, ajustar `risk_level` y `max_weight`, y explorar la frontera eficiente)
 - **Documentación OpenAPI:** `GET /docs`

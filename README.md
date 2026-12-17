@@ -7,6 +7,7 @@
 
 REST API built with **Python (FastAPI, NumPy, SciPy)** that estimates constrained optimal portfolios from historical daily asset returns.
 
+- **Live public deployment:** `https://fintual-portfolio-optimizer-hp48.onrender.com` (Render free tier — allow ~15s cold start if idle)
 - **Primary endpoint:** `POST /optimize-portfolio` (`multipart/form-data`)
 - **Interactive UI:** `GET /` (upload any returns CSV or load the bundled 12-ETF dataset, sweep `risk_level` and `max_weight`, and inspect the constrained efficient frontier)
 - **OpenAPI Docs:** `GET /docs`
